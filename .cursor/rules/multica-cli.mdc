@@ -11,7 +11,7 @@ This rule does not grant permissions — they come only from the user's installe
 logged-in CLI and explicit approval to run commands.
 
 **Requires `multica` v0.6.0 or newer** on both the CLI and the server; this rule and
-its companion skill were last checked against v0.11.1. Check the CLI with
+its companion skill were last checked against v0.13.0. Check the CLI with
 `multica version` and a self-hosted server with
 `curl -fsS <server_url from multica config show>/api/config` (its `server_version`;
 Multica Cloud omits it and always runs the latest release; a self-hosted server
