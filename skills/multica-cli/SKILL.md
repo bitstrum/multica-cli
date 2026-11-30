@@ -21,7 +21,7 @@ multica config show
 ```
 
 **Versions.** This skill covers `multica` **v0.6.0 or newer** and was last
-checked against v0.11.1. Anything added after v0.6.0 is marked with the release
+checked against v0.13.0. Anything added after v0.6.0 is marked with the release
 that introduced it. `(v0.10.0+)` in a heading covers that section, and in a
 sentence it covers that paragraph or list item. In a code block, `# v0.10.0+`
 covers its own line, or, on a comment line of its own, every line below it up to
@@ -51,7 +51,7 @@ curl -fsS <server_url>/api/config     # JSON; read its server_version field
   self-hosted server through its operator. A newer CLI may also refuse a call
   with "this server version does not support …"; that means the same thing.
 - Below v0.6.0 on either side, stop and ask the user to upgrade.
-- Newer than v0.11.1: assume commands or flags exist that this file does not
+- Newer than v0.13.0: assume commands or flags exist that this file does not
   describe. Treat `multica <command> --help` as the source of truth, and check
   `multica --help` and `multica issue --help` before telling the user the CLI
   cannot do something.
@@ -110,6 +110,7 @@ multica issue comment list <id> --recent N --compact --output json              
 # Create / update
 multica issue create --title "..." [--description-file <path>] [--priority <p>] [--status <s>] [--assignee <name> | --assignee-id <uuid>] [--parent <id>] [--stage N] [--project <id>] [--due-date YYYY-MM-DD] [--start-date YYYY-MM-DD] [--attachment <path>] [--attachment-id <uuid>] [--allow-duplicate] --output json
 multica issue update <id> [--title "..."] [--description-file <path>] [--status <s>] [--priority <p>] [--assignee <name> | --assignee-id <uuid>] [--parent <id> | --parent ""] [--stage N] [--due-date YYYY-MM-DD] [--start-date YYYY-MM-DD] [--no-start]
+multica issue edit-description <id> --old "<exact text>" --new "<text>" [--replace-all]   # v0.12.0+: or --old-file / --new-file
 # v0.10.0+: the same change on many issues; one row per issue, non-zero exit if any was skipped. Dry-run first.
 multica issue batch update <id>... [--ids-stdin] [--status <s>] [--priority <p>] [--assignee <name> | --assignee-id <uuid> | --unassign] [--add-label <l>] [--remove-label <l>] [--property Name=Value] [--dry-run] [--no-start] --output json
 
@@ -196,6 +197,7 @@ multica property --help
 multica chat --help
 multica user --help
 multica workflow --help       # v0.8.0+: statuses + handoffs; see Status and Assignment Side Effects
+multica quick-action --help   # v0.12.1+: saved prompt presets; see Quick Actions
 multica issue-status --help   # v0.8.2+: the workspace status catalog (create/update/archive are admin changes)
 ```
 
@@ -299,6 +301,18 @@ Use files for long issue descriptions:
 ```bash
 multica issue create --title "..." --description-file ./description.md
 multica issue update <issue-id> --description-file ./description.md
+```
+
+To change part of a description, prefer `issue edit-description` (v0.12.0+) over
+replacing the whole text. Quote the exact text as it appears now, with enough surrounding
+text to be unique; `--replace-all` changes every occurrence. The edit lands even
+while people are editing the description live, and fails only if someone changed
+that exact text.
+
+```bash
+# v0.12.0+
+multica issue edit-description <issue-id> --old "Status: draft" --new "Status: ready"
+multica issue edit-description <issue-id> --old-file ./old.md --new-file ./new.md
 ```
 
 `issue create` rejects a new issue when an active duplicate exists. Do not
@@ -502,6 +516,34 @@ name. Filters take the names shown in the UI; list flags repeat. Run with
 - Only the owner can change or delete a private view; workspace owners and
   admins can also change or delete a shared one. Inside an agent run, a new
   view is owned by the runtime owner, not the agent.
+
+## Quick Actions (v0.12.1+)
+
+A quick action is a saved preset in the workspace: a name, a prompt, and an
+optional agent or squad to @mention. `run` posts the prompt as a comment on an
+issue. Without a target it posts the prompt and mentions nobody.
+
+```bash
+multica quick-action list --output json
+multica quick-action get <id-or-name> --output json
+multica quick-action run <id-or-name> <issue-id> --dry-run   # preview the comment, post nothing
+multica quick-action run <id-or-name> <issue-id>
+multica quick-action create --name "..." --prompt "..." [--agent <name> | --squad <name>] [--visibility private|public]
+multica quick-action update <id-or-name> [--name "..."] [--prompt "..."] [--agent <name> | --squad <name> | --clear-target] [--status active|archived]
+multica quick-action archive <id-or-name>
+multica quick-action restore <id-or-name>
+multica quick-action delete <id-or-name>    # permanent
+```
+
+- `run` posts the action's comment through the normal comment trigger path, with
+  its agent or squad mention if it has one. Run `--dry-run` first and show the
+  user the rendered comment.
+- Visibility defaults to `private`. `--visibility public` shares the action with
+  the workspace, and needs owner or admin rights and a target that can be invoked
+  publicly.
+- Creating, changing, archiving, restoring, deleting or running a quick action
+  is a write. Ask first unless the user asked for that exact change; `delete` is
+  permanent.
 
 ## Pull Requests
 
