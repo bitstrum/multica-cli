@@ -144,7 +144,7 @@ CI (this public repository holds no secrets):
 
 ## Status
 
-- **State:** plugin 1.6.0 on `main` describes multica v0.13.0, with release markers down to the v0.6.0 floor. CI lints the floor, every marked release and the latest, and holds no secrets.
+- **State:** plugin 1.7.0 on `main` describes multica v0.14.1, with release markers down to the v0.6.0 floor. CI lints the floor, every marked release and the latest, and holds no secrets.
 - **Next step:** check Multica issue FERF-144, where the owner's Chief of Staff agent is creating a maintainer agent and a weekly autopilot that turn `cli-drift` issues into self-merging docs PRs. Confirm that a manual trigger with no open drift issue leaves nothing on GitHub.
 - **Open:**
   - The behaviour evals have never passed. Run `scripts/run-evals.sh` on Linux with `bubblewrap` and `socat`, and fix the cases. In the only run so far, the agent called `inbox` before checking versions.

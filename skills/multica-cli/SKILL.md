@@ -21,7 +21,7 @@ multica config show
 ```
 
 **Versions.** This skill covers `multica` **v0.6.0 or newer** and was last
-checked against v0.13.0. Anything added after v0.6.0 is marked with the release
+checked against v0.14.1. Anything added after v0.6.0 is marked with the release
 that introduced it. `(v0.10.0+)` in a heading covers that section, and in a
 sentence it covers that paragraph or list item. In a code block, `# v0.10.0+`
 covers its own line, or, on a comment line of its own, every line below it up to
@@ -51,7 +51,7 @@ curl -fsS <server_url>/api/config     # JSON; read its server_version field
   self-hosted server through its operator. A newer CLI may also refuse a call
   with "this server version does not support …"; that means the same thing.
 - Below v0.6.0 on either side, stop and ask the user to upgrade.
-- Newer than v0.13.0: assume commands or flags exist that this file does not
+- Newer than v0.14.1: assume commands or flags exist that this file does not
   describe. Treat `multica <command> --help` as the source of truth, and check
   `multica --help` and `multica issue --help` before telling the user the CLI
   cannot do something.
@@ -199,6 +199,8 @@ multica user --help
 multica workflow --help       # v0.8.0+: statuses + handoffs; see Status and Assignment Side Effects
 multica quick-action --help   # v0.12.1+: saved prompt presets; see Quick Actions
 multica issue-status --help   # v0.8.2+: the workspace status catalog (create/update/archive are admin changes)
+multica doc --help            # v0.14.1+: knowledge base docs, folders and comments; see Docs
+multica environment --help    # v0.14.1+: start and stop a repo's declared environments; see Environments
 ```
 
 ## Reading Comments
@@ -544,6 +546,74 @@ multica quick-action delete <id-or-name>    # permanent
 - Creating, changing, archiving, restoring, deleting or running a quick action
   is a write. Ask first unless the user asked for that exact change; `delete` is
   permanent.
+
+## Docs (v0.14.1+)
+
+`multica doc` works on the workspace knowledge base: docs, their folders, their
+version history and the comment discussions people leave on them. `list`,
+`search` and `get` only read. Every write below changes what people see in the
+app, so ask first unless the user asked for that exact change.
+
+```bash
+# v0.14.1+
+multica doc list --output json
+multica doc search "<query>" --output json
+multica doc get <doc-id> --output json                  # content and the revision writes need; --output content for Markdown only
+multica doc create --title "..." --content-file ./doc.md [--folder <folder-id>] --output json
+multica doc update <doc-id> --title "..." --content-file ./doc.md --base-revision <rev> [--message "..."] --output json
+multica doc edit <doc-id> --old "<exact text>" --new "<text>" [--replace-all] [--message "..."]
+multica doc edit <doc-id> --old-file ./old.md --new-file ./new.md
+multica doc history <doc-id> --output json              # saved versions, newest first
+multica doc history <doc-id> --version <n> --output content
+multica doc restore <doc-id> --version <n> --base-revision <rev> [--message "..."]
+multica doc move <doc-id> --folder <folder-id | root>
+multica doc folder list --output json
+multica doc folder create --title "..." [--parent <folder-id | root>]
+multica doc folder update <folder-id> --title "..."
+multica doc folder move <folder-id> --parent <folder-id | root>
+multica doc comment list <doc-id> --output json         # open threads; resolved ones are hidden
+multica doc comment list <doc-id> --thread <comment-id> --output json
+multica doc comment add <doc-id> --parent <comment-id> --content-file ./reply.md
+```
+
+- `doc update` rewrites the whole doc and needs the `--base-revision` from
+  `doc get`. If someone changed the same paragraph, or your revision is too old
+  to merge from, it is refused and nothing is written. Then run `doc get` and
+  redo the change on that content. Never resend the old body with the new
+  revision, because that erases their edits.
+- For a targeted change, prefer `doc edit`. It replaces the quoted
+  text in the live doc, and fails with nothing written if that text is gone or,
+  without `--replace-all`, matches more than once.
+- `doc restore` replaces the whole doc, title and content, including
+  edits made after that version. The restore is saved as a new version, so the
+  content it replaces stays in the history. To undo one change and keep the
+  rest, use `doc edit` instead.
+- `doc comment add` replies inside a discussion. Starting a
+  discussion, resolving one and deleting comments are reserved for people. Ask
+  the user before a reply that mentions someone, and treat a mention link in it
+  as something that may reach that person. See
+  [Mention Side Effects](#mention-side-effects).
+
+## Environments (v0.14.1+)
+
+`multica environment` starts and stops the environments that a repository
+declares in its `.multica/environments.toml`. It runs inside a daemon task and
+uses that task's credential. A started environment keeps running after the task
+ends, shows in the issue sidebar, writes its output to a log the daemon keeps,
+and is stopped when its TTL runs out. Each environment gets a port block,
+`MULTICA_PORT` through `MULTICA_PORT+9`.
+
+```bash
+# v0.14.1+
+multica environment list --output json                  # this issue's environments on this machine
+multica environment start <name> --output json          # returns it unchanged if already running; waits until ready (--wait)
+multica environment stop <name>                         # runs the declared stop command, if any, then stops what is left
+```
+
+Starting an environment leaves a process running on the user's machine. Run it
+only when the user or the issue asks for it, and report the name and the URL it
+prints. Read the repo's `.multica/environments.toml` first to see the names and
+the TTL.
 
 ## Pull Requests
 
