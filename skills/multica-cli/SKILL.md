@@ -21,7 +21,7 @@ multica config show
 ```
 
 **Versions.** This skill covers `multica` **v0.6.0 or newer** and was last
-checked against v0.14.1. Anything added after v0.6.0 is marked with the release
+checked against v0.15.0. Anything added after v0.6.0 is marked with the release
 that introduced it. `(v0.10.0+)` in a heading covers that section, and in a
 sentence it covers that paragraph or list item. In a code block, `# v0.10.0+`
 covers its own line, or, on a comment line of its own, every line below it up to
@@ -51,7 +51,7 @@ curl -fsS <server_url>/api/config     # JSON; read its server_version field
   self-hosted server through its operator. A newer CLI may also refuse a call
   with "this server version does not support …"; that means the same thing.
 - Below v0.6.0 on either side, stop and ask the user to upgrade.
-- Newer than v0.14.1: assume commands or flags exist that this file does not
+- Newer than v0.15.0: assume commands or flags exist that this file does not
   describe. Treat `multica <command> --help` as the source of truth, and check
   `multica --help` and `multica issue --help` before telling the user the CLI
   cannot do something.
@@ -201,6 +201,7 @@ multica quick-action --help   # v0.12.1+: saved prompt presets; see Quick Action
 multica issue-status --help   # v0.8.2+: the workspace status catalog (create/update/archive are admin changes)
 multica doc --help            # v0.14.1+: knowledge base docs, folders and comments; see Docs
 multica environment --help    # v0.14.1+: start and stop a repo's declared environments; see Environments
+multica mcp --help            # v0.15.0+: local stdio MCP server for coding agents; see MCP Bridge
 ```
 
 ## Reading Comments
@@ -576,6 +577,13 @@ multica doc comment list <doc-id> --thread <comment-id> --output json
 multica doc comment add <doc-id> --parent <comment-id> --content-file ./reply.md
 ```
 
+```bash
+# v0.15.0+
+multica doc list --scope <workspace|private|all> --output json
+multica doc search "<query>" --scope <workspace|private|all> --output json
+multica doc folder list --scope <workspace|private|all> --output json
+```
+
 - `doc update` rewrites the whole doc and needs the `--base-revision` from
   `doc get`. If someone changed the same paragraph, or your revision is too old
   to merge from, it is refused and nothing is written. Then run `doc get` and
@@ -593,6 +601,14 @@ multica doc comment add <doc-id> --parent <comment-id> --content-file ./reply.md
   the user before a reply that mentions someone, and treat a mention link in it
   as something that may reach that person. See
   [Mention Side Effects](#mention-side-effects).
+- (v0.15.0+) `--scope workspace|private|all` on `doc list`, `doc search` and
+  `doc folder list` filters what is listed. Agent runs default to `workspace`;
+  people default to `all`.
+- (v0.15.0+) `multica doc create --visibility workspace|private` sets the doc's
+  visibility; with `--folder` it inherits the folder's visibility.
+  `multica doc folder create --visibility` works the same way with `--parent`.
+  `multica doc move --visibility` and `multica doc folder move --visibility` change
+  scope, but the CLI marks that flag human-only, so leave it to people.
 
 ## Environments (v0.14.1+)
 
@@ -614,6 +630,47 @@ Starting an environment leaves a process running on the user's machine. Run it
 only when the user or the issue asks for it, and report the name and the URL it
 prints. Read the repo's `.multica/environments.toml` first to see the names and
 the TTL.
+
+## Repos and Sparse Checkout (v0.15.0+)
+
+`multica repo` manages the repositories registered in the workspace, and
+`multica repo checkout` creates a checkout of one. Sparse paths limit a checkout
+to the directories you name. Repo and project-resource writes change shared
+workspace or project records, so ask first unless the user asked for that exact
+change.
+
+```bash
+# v0.15.0+
+multica repo add --url <url> [--sparse-paths <dir,...>] --output json
+multica repo add --url <url> --clear-sparse-paths --output json
+multica repo checkout <url> [--ref <branch-or-sha>] [--sparse-paths <dir,...>] [--no-sparse]
+multica project resource add <project-id> --type github_repo --url <url> [--sparse-paths <dir,...>]
+multica project resource update <project-id> <resource-id> [--sparse-paths <dir,...> | --clear-sparse-paths]
+```
+
+- Sparse paths are repository-relative directories, comma-separated or repeated.
+  They use cone-mode sparse checkout.
+- `--no-sparse` on `repo checkout` forces a full checkout and ignores any project
+  or workspace default sparse paths.
+- `--sparse-paths` on `repo add` and `--clear-sparse-paths` on `repo add` work
+  with one URL at a time. `--clear-sparse-paths` removes an existing repository's
+  default sparse paths.
+
+## MCP Bridge (v0.15.0+)
+
+`multica mcp` runs Multica as a local stdio Model Context Protocol server. It
+reads newline-delimited JSON-RPC 2.0 messages from stdin and forwards them to the
+server's `/mcp` endpoint using the CLI's configured credentials. Pin it to one
+workspace with `--workspace <slug-or-uuid>`.
+
+```bash
+# v0.15.0+
+multica mcp --help
+multica mcp [--workspace <slug-or-uuid>]
+```
+
+Leave `--token` unset to use the logged-in profile or `MULTICA_TOKEN`. Never write
+a token into a command you show the user, a file in a repo, or a comment.
 
 ## Pull Requests
 
