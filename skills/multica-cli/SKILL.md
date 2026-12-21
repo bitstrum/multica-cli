@@ -21,7 +21,7 @@ multica config show
 ```
 
 **Versions.** This skill covers `multica` **v0.6.0 or newer** and was last
-checked against v0.15.0. Anything added after v0.6.0 is marked with the release
+checked against v0.17.0. Anything added after v0.6.0 is marked with the release
 that introduced it. `(v0.10.0+)` in a heading covers that section, and in a
 sentence it covers that paragraph or list item. In a code block, `# v0.10.0+`
 covers its own line, or, on a comment line of its own, every line below it up to
@@ -51,7 +51,7 @@ curl -fsS <server_url>/api/config     # JSON; read its server_version field
   self-hosted server through its operator. A newer CLI may also refuse a call
   with "this server version does not support …"; that means the same thing.
 - Below v0.6.0 on either side, stop and ask the user to upgrade.
-- Newer than v0.15.0: assume commands or flags exist that this file does not
+- Newer than v0.17.0: assume commands or flags exist that this file does not
   describe. Treat `multica <command> --help` as the source of truth, and check
   `multica --help` and `multica issue --help` before telling the user the CLI
   cannot do something.
@@ -67,6 +67,11 @@ Stop and have the user authenticate; do not try to fake credentials:
 multica login        # interactive auth + workspace setup
 multica setup        # alternative: configure CLI, authenticate, start daemon
 ```
+
+On a machine with no browser (SSH, containers, cloud VMs), `multica login --remote`
+and `multica setup --remote` (v0.16.0+) print a URL to open on another device,
+then take the code it shows back into the terminal. `setup cloud` and
+`setup self-host` take the same flag. This is still the user's step to run.
 
 2. Use the correct workspace and profile. Discover what is available, then
 prefer explicit flags when the user names them:
@@ -93,6 +98,7 @@ here. `[ ]` marks optional flags; `|` marks mutually exclusive ones.
 ```bash
 # Read
 multica issue get <id> --output json
+multica issue get <id> --compact --fields id,title,status,description --output json   # v0.17.0+: --compact drops null and empty keys; --fields limits the response
 multica issue list [--status <s>] [--assignee <name> | --assignee-id <uuid>] [--project <id>] [--priority <p>] [--metadata key=value] [--sort <col>] [--direction asc] [--limit N] [--offset N] --output json
 multica issue search <query> [--include-closed] [--limit N] --output json
 multica issue children <id> --output json
@@ -132,6 +138,8 @@ multica issue delete <id>... [--dry-run] [--yes]
 # Comment (write) — body always via file, see Write Workflow below
 # --parent is required when a comment triggered your task; see Issue Comments
 multica issue comment add <id> [--parent <comment-id>] --content-file <path> [--attachment <path>]
+# Question card (v0.17.0+) — asks people to choose; see Asking a Question
+multica issue question ask <id> --file <questions.json> [--content-file <path>] [--parent <comment-id>] --output json
 
 # Metadata
 multica issue metadata set <id> --key <k> --value <v> [--type string|number|bool]
@@ -176,6 +184,8 @@ multica inbox list [--unread] [--issue <key>] [--since 1d] [--archived | --snooz
 multica inbox count --output json
 multica inbox read <notification-id>... | --issue <key>
 multica inbox archive <notification-id>...
+multica inbox snooze <notification-id>... | --issue <key> --until <time>   # v0.15.1+: --issue also works on an issue outside your inbox
+multica inbox unsnooze <notification-id>... | --issue <key> [--discard]    # v0.15.1+: --discard removes only that standalone reminder
 ```
 
 Note `issue assign` uses `--to` / `--to-id`, while `issue create` / `issue
@@ -353,6 +363,54 @@ multica issue update <id> --status in_review --no-start
 Rule of thumb: handing fresh work to someone → omit it; writing down what is
 already happening → pass `--no-start`.
 
+`issue create --no-start` (v0.17.0+) does the same for a new issue: it suppresses
+the agent or squad run that the create would start. It does not park the issue or
+stop later stage or blocker unblocks.
+
+## Asking a Question (v0.17.0+)
+
+`multica issue question ask` posts a question card on an issue. People answer by
+choosing options or writing their own answer, and submit the whole card at once.
+Their answer is posted as a reply under the question and starts your next run,
+which names each question and the chosen option ids.
+
+```bash
+# v0.17.0+
+multica issue question ask <issue-id> --file ./questions.json --content-file ./context.md --parent <comment-id> --output json
+```
+
+- The card file is UTF-8 JSON inside the working directory: 1 to 4 questions,
+  each with a unique `id`, a `title`, a `type` of `single` (the default) or
+  `multiple`, and 2 to 6 `options` with unique `id` and `label` values. A single
+  choice question may mark one option `recommended`. `allow_other` defaults to
+  true, which offers a written answer.
+- `--content-file` holds the text shown above the card. A run triggered by a
+  comment must ask under that comment, so pass its id as `--parent`.
+- A posted question is your reply for that thread. After it succeeds, end your
+  turn: do not post another comment there, change the status, or continue on a
+  guessed answer.
+- The card is a write like any comment, so follow the Write Workflow rules.
+  Inside an agent run the CLI derives an idempotency key, so resending the same
+  card is safe.
+
+## Agent Skills and Skill Visibility (v0.16.1+)
+
+```bash
+multica agent skills remove <agent-id> --skill-ids <id,...> --output json   # v0.16.1+: the agent's other assignments stay
+# v0.17.0+
+multica skill create --name "..." --description "..." --visibility workspace|members [--visible-to <user-id,...>]
+multica skill update <id> --base-revision <rev> [--visibility workspace|members] [--visible-to <user-id,...>]
+```
+
+- `--visible-to` applies only with `--visibility members`: it names the members
+  who may view the skill, besides you and workspace admins. On update,
+  `--visibility workspace` clears it.
+- `skill update` replaces the content and description whole, so pass the
+  `--base-revision` from `multica skill get`. A conflict means someone saved the
+  skill since, and nothing was written.
+- Removing skills from an agent, or changing who can see a skill, is a write.
+  Ask first unless the user asked for that exact change.
+
 ## Mention Side Effects
 
 Mention links are actions, not decoration:
@@ -421,6 +479,13 @@ archiving. `project list` hides archived projects unless you pass `--archived`.
 Changing a workflow or its handoffs (v0.8.0+: `workflow create|update|delete`,
 `workflow handoff set`, `project workflow set`) rewires who gets woken for every
 issue that uses it; treat it as an admin change and do it only when asked.
+
+- (v0.15.1+) `multica workflow handoff set --route-by-instructions` lets an agent
+  or squad handler pick the next status from its instructions instead of `--next`
+  or `--back`. Only agent and squad handlers support it, and turning it on clears
+  `--next` and `--back`.
+- (v0.15.1+) `multica project create --workflow <id|name|default>` sets the
+  workflow a new project uses.
 
 When creating sub-issues for ordered work, use stages and `backlog` for later
 steps. The parent assignee is woken only when every sub-issue in a stage
@@ -501,6 +566,12 @@ waiting for me".
   the exception), and `snooze --until <time>` hides the issue until then.
 - The ids are notification ids from `inbox list --output json`, not issue ids;
   `inbox read --issue <key>` addresses an issue by key.
+- (v0.15.1+) `snooze --issue <key>` also works on an issue that is not in your
+  inbox: it leaves a standalone reminder that appears at the `--until` time.
+  `unsnooze --issue <key> --discard` removes only that reminder; other snoozed
+  notifications on the issue still come back. Ordinary updates wait until the
+  snooze ends, and a direct mention or assignment to you can bring the issue back
+  early.
 - With several ids, a failure on one does not stop the rest; the command exits
   non-zero, so report which ones failed.
 - Inside a Multica-run agent task the server allows inbox access only when the
