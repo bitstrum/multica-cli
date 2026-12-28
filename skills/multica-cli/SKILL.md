@@ -212,6 +212,7 @@ multica issue-status --help   # v0.8.2+: the workspace status catalog (create/up
 multica doc --help            # v0.14.1+: knowledge base docs, folders and comments; see Docs
 multica environment --help    # v0.14.1+: start and stop a repo's declared environments; see Environments
 multica mcp --help            # v0.15.0+: local stdio MCP server for coding agents; see MCP Bridge
+multica app --help            # v0.17.1+: Connected Apps for this run (Feishu / Lark); see Connected Apps
 ```
 
 ## Reading Comments
@@ -742,6 +743,25 @@ multica mcp [--workspace <slug-or-uuid>]
 
 Leave `--token` unset to use the logged-in profile or `MULTICA_TOKEN`. Never write
 a token into a command you show the user, a file in a repo, or a comment.
+
+## Connected Apps (v0.17.1+)
+
+`multica app` inspects the Connected Apps attached to the current run and invokes
+CLI-backed apps, such as Feishu / Lark, through Multica's on-demand local
+authentication proxy.
+
+```bash
+# v0.17.1+
+multica app --help
+multica app list --output json        # Connected Apps attached to this run
+multica app feishu                    # usage for the Feishu / Lark proxy
+multica app feishu skills list        # guides for the Feishu / Lark CLI
+```
+
+`multica app feishu` runs the Feishu / Lark CLI through Multica's managed auth
+proxy. Use only the proxy, never a `lark-cli` found on `PATH`. If Feishu / Lark
+is not attached to this run, report that to the user rather than working around
+it.
 
 ## Pull Requests
 
